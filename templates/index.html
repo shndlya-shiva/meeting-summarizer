@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Meeting Summarizer</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; }
+    textarea { width: 100%; height: 150px; padding: 10px; font-size: 14px; }
+    button { padding: 12px 28px; background: #6366f1; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+    button:hover { background: #4f46e5; }
+    #result { margin-top: 30px; display: none; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 12px 0; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 500; }
+    .productive { background: #d1fae5; color: #065f46; }
+    .tense { background: #fee2e2; color: #991b1b; }
+    .neutral { background: #e0e7ff; color: #3730a3; }
+    #loading { display: none; color: #6366f1; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>🎙️ AI Meeting Summarizer</h1>
+  <p>Upload an audio file or paste your transcript below.</p>
+
+  <div class="card">
+    <label><strong>Upload Audio (.mp3 / .wav / .m4a)</strong></label><br><br>
+    <input type="file" id="audioFile" accept=".mp3,.wav,.m4a"><br><br>
+    <label><strong>Or paste transcript text:</strong></label><br><br>
+    <textarea id="transcriptText" placeholder="Paste meeting transcript here..."></textarea><br><br>
+    <button onclick="summarize()">✨ Summarize Meeting</button>
+  </div>
+
+  <div id="loading">⏳ Analyzing meeting... this may take 10–20 seconds</div>
+
+  <div id="result">
+    <div class="card">
+      <h2>📝 Summary</h2>
+      <p id="summary"></p>
+      <span id="mood-badge" class="badge"></span>
+    </div>
+    <div class="card">
+      <h2>✅ Action Items</h2>
+      <table width="100%" id="actions-table">
+        <tr><th align="left">Task</th><th align="left">Owner</th><th align="left">Deadline</th></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>🎯 Key Decisions</h2>
+      <ul id="decisions-list"></ul>
+    </div>
+    <div class="card">
+      <h2>💬 Topics Discussed</h2>
+      <p id="topics"></p>
+    </div>
+  </div>
+
+  <script>
+    async function summarize() {
+      const formData = new FormData();
+      const audio = document.getElementById("audioFile").files[0];
+      const text = document.getElementById("transcriptText").value;
+
+      if (audio) formData.append("audio", audio);
+      else if (text) formData.append("transcript_text", text);
+      else return alert("Please provide audio or text!");
+
+      document.getElementById("loading").style.display = "block";
+      document.getElementById("result").style.display = "none";
+
+      const res = await fetch("/summarize", { method: "POST", body: formData });
+      const data = await res.json();
+
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("summary").textContent = data.summary;
+
+      const mood = data.meeting_mood || "Neutral";
+      const badge = document.getElementById("mood-badge");
+      badge.textContent = "Mood: " + mood;
+      badge.className = "badge " + mood.toLowerCase();
+
+      const table = document.getElementById("actions-table");
+      table.innerHTML = "<tr><th align='left'>Task</th><th align='left'>Owner</th><th align='left'>Deadline</th></tr>";
+      data.action_items.forEach(item => {
+        table.innerHTML += `<tr><td>${item.task}</td><td>${item.owner}</td><td>${item.deadline}</td></tr>`;
+      });
+
+      const list = document.getElementById("decisions-list");
+      list.innerHTML = "";
+      data.key_decisions.forEach(d => { list.innerHTML += `<li>${d}</li>`; });
+
+      document.getElementById("topics").textContent = data.topics_discussed.join(" · ");
+      document.getElementById("result").style.display = "block";
+    }
+  </script>
+</body>
+</html>
